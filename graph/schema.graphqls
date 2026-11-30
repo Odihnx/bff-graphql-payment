@@ -169,10 +169,12 @@ input DeletePricingTemplateInput {
   pricingTemplateId: Int!
 }
 
+# XS = "Mini": casilleros del locker de 48, mas pequeños que el chico (S) del locker de 16.
 enum LockerSize {
   S
   M
   L
+  XS
 }
 
 input GetBookingPaymentInput {
