@@ -430,20 +430,22 @@ type ValidateDiscountCouponResponse struct {
 type LockerSize string
 
 const (
-	LockerSizeS LockerSize = "S"
-	LockerSizeM LockerSize = "M"
-	LockerSizeL LockerSize = "L"
+	LockerSizeS  LockerSize = "S"
+	LockerSizeM  LockerSize = "M"
+	LockerSizeL  LockerSize = "L"
+	LockerSizeXs LockerSize = "XS"
 )
 
 var AllLockerSize = []LockerSize{
 	LockerSizeS,
 	LockerSizeM,
 	LockerSizeL,
+	LockerSizeXs,
 }
 
 func (e LockerSize) IsValid() bool {
 	switch e {
-	case LockerSizeS, LockerSizeM, LockerSizeL:
+	case LockerSizeS, LockerSizeM, LockerSizeL, LockerSizeXs:
 		return true
 	}
 	return false
