@@ -37,6 +37,9 @@ go run github.com/99designs/gqlgen generate
 buf generate buf.build/odihnx-prod/service-payment-manager --template buf.gen.payment.yaml
 buf generate buf.build/odihnx-prod/service-booking-manager --template buf.gen.booking.yaml
 buf generate buf.build/odihnx-prod/service-local-access-manager:fea1b9e4546246aa82403754054bc41c --template buf.gen.localaccess.yaml # K3 v1.2 fijado (AL-BUG-37)
+# ⚠️ PENDIENTE (AL-R4): el código usa K3 v1.5 (OfflineVoucher.eventNetworkSsid/eventNetworkPassword/deviceNetworkMode).
+# Hasta que v1.5 esté en el BSR y se actualice este pin (aquí y en .github/workflows), generar el stub
+# local-access desde un clon de odihnx-protos con v1.5: buf generate <clon>/service_local_access_manager --template buf.gen.localaccess.yaml
 # or use the script (Windows):
 scripts/gen_protos.bat
 ```
