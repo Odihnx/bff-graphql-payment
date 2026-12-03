@@ -40,9 +40,10 @@ func (r *Resolver) requestOfflineVoucher(ctx context.Context, in model.OfflineAc
 	if err != nil {
 		return nil, localAccessGQLError("requestOfflineVoucher", err)
 	}
-	// La URL y la clave nunca van a los logs.
+	// La URL y las claves nunca van a los logs.
 	return &model.OfflineVoucher{URL: v.URL, WifiSsid: v.WifiSSID, WifiPassword: v.WifiPassword,
-		ValidUntil: v.ValidUntil.UTC().Format(time.RFC3339)}, nil
+		ValidUntil: v.ValidUntil.UTC().Format(time.RFC3339), EventNetworkSsid: v.EventNetworkSSID,
+		EventNetworkPassword: v.EventNetworkPassword, DeviceNetworkMode: v.DeviceNetworkMode}, nil
 }
 
 // localAccessGQLError: catálogo de K3 con extensions {code, status} (convención de este BFF:
