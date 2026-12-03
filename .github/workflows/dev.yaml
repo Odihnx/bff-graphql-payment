@@ -67,9 +67,8 @@ jobs:
           buf generate ${{ env.PROTO_BUF_REGISTRY_INFRA_API }} --template buf.gen.infra.yaml
           # K3 fijado a un commit del BSR (AL-BUG-37): un proto nuevo publicado en `main` no entra solo.
           # Para actualizar: buf registry module label info buf.build/odihnx-prod/service-local-access-manager:main
-          # PENDIENTE (AL-R4): el código ya usa K3 v1.5 (IssueOfflineVoucherResponse campos 6–8); con este pin
-          # (v1.2) no compila. Actualizar el commit al publicar v1.5 en el BSR, antes de desplegar.
-          buf generate buf.build/odihnx-prod/service-local-access-manager:fea1b9e4546246aa82403754054bc41c --template buf.gen.localaccess.yaml
+          # K3 v1.5 (red única del evento), publicado el 2026-12-03.
+          buf generate buf.build/odihnx-prod/service-local-access-manager:e44cc4b2599e4b7c8ea62d4f7258a99e --template buf.gen.localaccess.yaml
           echo "📦 Generated proto files:"
           ls -R gen/
 
