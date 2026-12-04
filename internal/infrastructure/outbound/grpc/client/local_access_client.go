@@ -64,9 +64,10 @@ func (c *LocalAccessGRPCClient) GetLockerConnectivity(ctx context.Context, servi
 
 func (c *LocalAccessGRPCClient) IssueOfflineVoucher(ctx context.Context, serviceName, currentCode string) (*model.OfflineVoucher, error) {
 	if c.useMock {
-		clave := "0123456789abcdef"
-		return &model.OfflineVoucher{URL: "http://10.42.0.1:8080/u#VOUCHER_V2_PENDIENTE_DE_K1", WifiSSID: "Odihnx-E39CBB",
-			WifiPassword: &clave, ValidUntil: time.Date(2026, 10, 8, 14, 0, 0, 0, time.UTC)}, nil
+		clave, red, claveRed, modo := "0123456789abcdef", "Odihnx-Lockers-1234567", "5f2b8c1e9a7d4036", "router-cable"
+		return &model.OfflineVoucher{URL: "http://10.43.1.1:8080/u#VOUCHER_V2_PENDIENTE_DE_K1", WifiSSID: "Odihnx-E39CBB",
+			WifiPassword: &clave, ValidUntil: time.Date(2026, 10, 8, 14, 0, 0, 0, time.UTC),
+			EventNetworkSSID: &red, EventNetworkPassword: &claveRed, DeviceNetworkMode: &modo}, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
@@ -79,7 +80,18 @@ func (c *LocalAccessGRPCClient) IssueOfflineVoucher(ctx context.Context, service
 	if p := r.GetWifiPassword(); p != "" {
 		out.WifiPassword = &p
 	}
+	// Red del evento y modo vacíos = router no registrado / nunca informó → null en GraphQL (K3 v1.5).
+	out.EventNetworkSSID = noVacio(r.GetEventNetworkSsid())
+	out.EventNetworkPassword = noVacio(r.GetEventNetworkPassword())
+	out.DeviceNetworkMode = noVacio(r.GetDeviceNetworkMode())
 	return out, nil
+}
+
+func noVacio(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }
 
 // localAccessError: reason de K3 → catálogo; Unimplemented → "todavía no disponible" (sin codec v2

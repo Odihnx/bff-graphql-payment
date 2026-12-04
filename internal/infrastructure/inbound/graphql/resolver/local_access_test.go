@@ -23,7 +23,9 @@ const (
   lockerConnectivity(input: $input) { online lastSeenAt offlineVoucherAvailable }
 }`
 	opVoucher = `mutation RequestOfflineVoucher($input: OfflineAccessInput!) {
-  requestOfflineVoucher(input: $input) { url wifiSsid wifiPassword validUntil }
+  requestOfflineVoucher(input: $input) {
+    url wifiSsid wifiPassword validUntil eventNetworkSsid eventNetworkPassword deviceNetworkMode
+  }
 }`
 )
 
@@ -34,6 +36,7 @@ type localFake struct {
 	service, codigo string
 	sinVisto        bool
 	clave           *string
+	red             *model.OfflineVoucher // v1.5: si no es nil, su URL y sus campos de red salen tal cual
 }
 
 func (f *localFake) GetLockerConnectivity(_ context.Context, s, c string) (*model.LockerConnectivity, error) {
@@ -54,8 +57,12 @@ func (f *localFake) IssueOfflineVoucher(_ context.Context, s, c string) (*model.
 	if f.err != nil {
 		return nil, f.err
 	}
-	return &model.OfflineVoucher{URL: "http://10.42.0.1:8080/u#X", WifiSSID: "Odihnx-E39CBB", WifiPassword: f.clave,
-		ValidUntil: t0.Add(15 * time.Minute)}, nil
+	v := &model.OfflineVoucher{URL: "http://10.42.0.1:8080/u#X", WifiSSID: "Odihnx-E39CBB", WifiPassword: f.clave,
+		ValidUntil: t0.Add(15 * time.Minute)}
+	if f.red != nil {
+		v.URL, v.EventNetworkSSID, v.EventNetworkPassword, v.DeviceNetworkMode = f.red.URL, f.red.EventNetworkSSID, f.red.EventNetworkPassword, f.red.DeviceNetworkMode
+	}
+	return v, nil
 }
 
 // Esquema ejecutable real con sus directivas, sin claims: las operaciones son públicas (como executeOpen).
@@ -118,6 +125,28 @@ func TestRequestOfflineVoucher(t *testing.T) {
 	// Sin clave verificada → null (el usuario usa el sticker), K3 v1.2.
 	if p, ok := v["wifiPassword"]; !ok || p != nil {
 		t.Fatalf("wifiPassword debería ser null: %v", v)
+	}
+	// Sin router registrado ni modo informado → null (K3 v1.5).
+	for _, k := range []string{"eventNetworkSsid", "eventNetworkPassword", "deviceNetworkMode"} {
+		if p, ok := v[k]; !ok || p != nil {
+			t.Fatalf("%s debería ser null: %v", k, v)
+		}
+	}
+}
+
+// K3 v1.5: red del router del evento y modo del equipo. La URL (10.43.<n>.1) llega armada del emisor.
+func TestRequestOfflineVoucherConRedDelEvento(t *testing.T) {
+	ssid, clave, modo := "Odihnx-Lockers-1234567", "5f2b8c1e9a7d4036", "router-cable"
+	f := &localFake{red: &model.OfflineVoucher{URL: "http://10.43.1.1:8080/u#X", EventNetworkSSID: &ssid,
+		EventNetworkPassword: &clave, DeviceNetworkMode: &modo}}
+	data, errs := ejecutar(t, cliente(f), opVoucher)
+	if errs != nil {
+		t.Fatal(errs)
+	}
+	v := data["requestOfflineVoucher"].(map[string]any)
+	if v["url"] != "http://10.43.1.1:8080/u#X" || v["eventNetworkSsid"] != ssid || v["eventNetworkPassword"] != clave ||
+		v["deviceNetworkMode"] != modo || v["wifiSsid"] != "Odihnx-E39CBB" {
+		t.Fatalf("%v", v)
 	}
 }
 

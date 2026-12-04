@@ -200,10 +200,13 @@ type ComplexityRoot struct {
 	}
 
 	OfflineVoucher struct {
-		URL          func(childComplexity int) int
-		ValidUntil   func(childComplexity int) int
-		WifiPassword func(childComplexity int) int
-		WifiSsid     func(childComplexity int) int
+		DeviceNetworkMode    func(childComplexity int) int
+		EventNetworkPassword func(childComplexity int) int
+		EventNetworkSsid     func(childComplexity int) int
+		URL                  func(childComplexity int) int
+		ValidUntil           func(childComplexity int) int
+		WifiPassword         func(childComplexity int) int
+		WifiSsid             func(childComplexity int) int
 	}
 
 	PaymentBookingTime struct {
@@ -1090,6 +1093,24 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.Mutation.UpdatePricingTemplate(childComplexity, args["input"].(model.UpdatePricingTemplateInput)), true
 
+	case "OfflineVoucher.deviceNetworkMode":
+		if e.ComplexityRoot.OfflineVoucher.DeviceNetworkMode == nil {
+			break
+		}
+
+		return e.ComplexityRoot.OfflineVoucher.DeviceNetworkMode(childComplexity), true
+	case "OfflineVoucher.eventNetworkPassword":
+		if e.ComplexityRoot.OfflineVoucher.EventNetworkPassword == nil {
+			break
+		}
+
+		return e.ComplexityRoot.OfflineVoucher.EventNetworkPassword(childComplexity), true
+	case "OfflineVoucher.eventNetworkSsid":
+		if e.ComplexityRoot.OfflineVoucher.EventNetworkSsid == nil {
+			break
+		}
+
+		return e.ComplexityRoot.OfflineVoucher.EventNetworkSsid(childComplexity), true
 	case "OfflineVoucher.url":
 		if e.ComplexityRoot.OfflineVoucher.URL == nil {
 			break
@@ -2391,7 +2412,7 @@ type BookingPaymentResponse {
   nextPage: Int!
 }
 
-# ========== APERTURA SIN CONEXIÓN (contrato K3 v1, concepts-apertura-local) ==========
+# ========== APERTURA SIN CONEXIÓN (contrato K3 v1.5, concepts-apertura-local) ==========
 # Copiado tal cual de docs/contratos/K3/payment.graphqls. Públicas, como executeOpen (D-acceso).
 
 "Identifica la reserva igual que ExecuteOpenInput."
@@ -2405,18 +2426,24 @@ type LockerConnectivity {
   online: Boolean!
   "null si el equipo nunca informó."
   lastSeenAt: String
-  "Sin conexión + equipo listo (acceso-local ≥ 1.1 y flag de usuarios) + reserva elegible."
+  "Equipo listo (acceso-local ≥ 1.1 y flag de usuarios) + reserva elegible; en línea o sin conexión (v1.4, D25)."
   offlineVoucherAvailable: Boolean!
 }
 
 type OfflineVoucher {
-  "http://10.42.0.1:8080/u#… · se abre como navegación, nunca con fetch."
+  "http://10.43.<n>.1:8080/u#… (o 10.42.0.1 si el equipo no tiene índice de red) · opaca: se abre como navegación, nunca con fetch."
   url: String!
-  "SSID del Wi-Fi del rack."
+  "SSID del Wi-Fi del rack (red propia del equipo: respaldo de la del evento)."
   wifiSsid: String!
   "Clave del Wi-Fi del rack (v1.2). null si no está verificada: entonces el usuario usa el sticker."
   wifiPassword: String
   validUntil: String!
+  "Red de teléfonos del router del evento (v1.5). null si el equipo no informó un router registrado."
+  eventNetworkSsid: String
+  "Clave de esa red (v1.5). null junto con eventNetworkSsid: entonces el usuario usa el sticker del router."
+  eventNetworkPassword: String
+  "Último modo informado por el equipo: router-cable, router-wifi o ap (v1.5). Con ap, primero la red propia. null si nunca informó."
+  deviceNetworkMode: String
 }
 
 extend type Query {
@@ -6179,6 +6206,12 @@ func (ec *executionContext) fieldContext_Mutation_requestOfflineVoucher(ctx cont
 				return ec.fieldContext_OfflineVoucher_wifiPassword(ctx, field)
 			case "validUntil":
 				return ec.fieldContext_OfflineVoucher_validUntil(ctx, field)
+			case "eventNetworkSsid":
+				return ec.fieldContext_OfflineVoucher_eventNetworkSsid(ctx, field)
+			case "eventNetworkPassword":
+				return ec.fieldContext_OfflineVoucher_eventNetworkPassword(ctx, field)
+			case "deviceNetworkMode":
+				return ec.fieldContext_OfflineVoucher_deviceNetworkMode(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type OfflineVoucher", field.Name)
 		},
@@ -6301,6 +6334,93 @@ func (ec *executionContext) _OfflineVoucher_validUntil(ctx context.Context, fiel
 }
 
 func (ec *executionContext) fieldContext_OfflineVoucher_validUntil(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "OfflineVoucher",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _OfflineVoucher_eventNetworkSsid(ctx context.Context, field graphql.CollectedField, obj *model.OfflineVoucher) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_OfflineVoucher_eventNetworkSsid,
+		func(ctx context.Context) (any, error) {
+			return obj.EventNetworkSsid, nil
+		},
+		nil,
+		ec.marshalOString2ᚖstring,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_OfflineVoucher_eventNetworkSsid(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "OfflineVoucher",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _OfflineVoucher_eventNetworkPassword(ctx context.Context, field graphql.CollectedField, obj *model.OfflineVoucher) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_OfflineVoucher_eventNetworkPassword,
+		func(ctx context.Context) (any, error) {
+			return obj.EventNetworkPassword, nil
+		},
+		nil,
+		ec.marshalOString2ᚖstring,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_OfflineVoucher_eventNetworkPassword(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "OfflineVoucher",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _OfflineVoucher_deviceNetworkMode(ctx context.Context, field graphql.CollectedField, obj *model.OfflineVoucher) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_OfflineVoucher_deviceNetworkMode,
+		func(ctx context.Context) (any, error) {
+			return obj.DeviceNetworkMode, nil
+		},
+		nil,
+		ec.marshalOString2ᚖstring,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_OfflineVoucher_deviceNetworkMode(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "OfflineVoucher",
 		Field:      field,
@@ -13156,6 +13276,12 @@ func (ec *executionContext) _OfflineVoucher(ctx context.Context, sel ast.Selecti
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "eventNetworkSsid":
+			out.Values[i] = ec._OfflineVoucher_eventNetworkSsid(ctx, field, obj)
+		case "eventNetworkPassword":
+			out.Values[i] = ec._OfflineVoucher_eventNetworkPassword(ctx, field, obj)
+		case "deviceNetworkMode":
+			out.Values[i] = ec._OfflineVoucher_deviceNetworkMode(ctx, field, obj)
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}

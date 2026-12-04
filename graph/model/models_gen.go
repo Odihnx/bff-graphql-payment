@@ -250,7 +250,7 @@ type LockerConnectivity struct {
 	Online bool `json:"online"`
 	// null si el equipo nunca informó.
 	LastSeenAt *string `json:"lastSeenAt,omitempty"`
-	// Sin conexión + equipo listo (acceso-local ≥ 1.1 y flag de usuarios) + reserva elegible.
+	// Equipo listo (acceso-local ≥ 1.1 y flag de usuarios) + reserva elegible; en línea o sin conexión (v1.4, D25).
 	OfflineVoucherAvailable bool `json:"offlineVoucherAvailable"`
 }
 
@@ -264,13 +264,19 @@ type OfflineAccessInput struct {
 }
 
 type OfflineVoucher struct {
-	// http://10.42.0.1:8080/u#… · se abre como navegación, nunca con fetch.
+	// http://10.43.<n>.1:8080/u#… (o 10.42.0.1 si el equipo no tiene índice de red) · opaca: se abre como navegación, nunca con fetch.
 	URL string `json:"url"`
-	// SSID del Wi-Fi del rack.
+	// SSID del Wi-Fi del rack (red propia del equipo: respaldo de la del evento).
 	WifiSsid string `json:"wifiSsid"`
 	// Clave del Wi-Fi del rack (v1.2). null si no está verificada: entonces el usuario usa el sticker.
 	WifiPassword *string `json:"wifiPassword,omitempty"`
 	ValidUntil   string  `json:"validUntil"`
+	// Red de teléfonos del router del evento (v1.5). null si el equipo no informó un router registrado.
+	EventNetworkSsid *string `json:"eventNetworkSsid,omitempty"`
+	// Clave de esa red (v1.5). null junto con eventNetworkSsid: entonces el usuario usa el sticker del router.
+	EventNetworkPassword *string `json:"eventNetworkPassword,omitempty"`
+	// Último modo informado por el equipo: router-cable, router-wifi o ap (v1.5). Con ap, primero la red propia. null si nunca informó.
+	DeviceNetworkMode *string `json:"deviceNetworkMode,omitempty"`
 }
 
 type PaymentBookingTime struct {

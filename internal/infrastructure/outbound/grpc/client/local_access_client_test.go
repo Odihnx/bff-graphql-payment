@@ -31,6 +31,7 @@ type emisorFake struct {
 	voucher  *lapb.IssueOfflineVoucherRequest
 	sinVisto bool
 	clave    string
+	red      *lapb.IssueOfflineVoucherResponse // v1.5: si no es nil, sus campos de red y su URL salen tal cual
 }
 
 func (f *emisorFake) GetLockerConnectivity(_ context.Context, r *lapb.GetLockerConnectivityRequest) (*lapb.GetLockerConnectivityResponse, error) {
@@ -50,8 +51,13 @@ func (f *emisorFake) IssueOfflineVoucher(_ context.Context, r *lapb.IssueOffline
 	if f.err != nil {
 		return nil, f.err
 	}
-	return &lapb.IssueOfflineVoucherResponse{Url: "http://10.42.0.1:8080/u#X", WifiSsid: "Odihnx-E39CBB",
-		ValidUntil: timestamppb.New(t0.Add(15 * time.Minute)), Nonce: "0909090909090909", WifiPassword: f.clave}, nil
+	out := &lapb.IssueOfflineVoucherResponse{Url: "http://10.42.0.1:8080/u#X", WifiSsid: "Odihnx-E39CBB",
+		ValidUntil: timestamppb.New(t0.Add(15 * time.Minute)), Nonce: "0909090909090909", WifiPassword: f.clave}
+	if f.red != nil {
+		out.Url = f.red.Url
+		out.EventNetworkSsid, out.EventNetworkPassword, out.DeviceNetworkMode = f.red.EventNetworkSsid, f.red.EventNetworkPassword, f.red.DeviceNetworkMode
+	}
+	return out, nil
 }
 
 func conReason(c codes.Code, reason string) error {
@@ -107,6 +113,32 @@ func TestVoucherTraduce(t *testing.T) {
 	if v.WifiPassword != nil {
 		t.Fatalf("clave vacía debería quedar nil: %q", *v.WifiPassword)
 	}
+	// Sin router registrado ni modo informado (vacíos del emisor) → nil: null en GraphQL (K3 v1.5).
+	if v.EventNetworkSSID != nil || v.EventNetworkPassword != nil || v.DeviceNetworkMode != nil {
+		t.Fatalf("red del evento vacía debería quedar nil: %+v", v)
+	}
+}
+
+// K3 v1.5: red de teléfonos del router del evento y modo del equipo; la URL (10.43.<n>.1) la arma el
+// emisor y el BFF no la toca.
+func TestVoucherConRedDelEvento(t *testing.T) {
+	f := &emisorFake{red: &lapb.IssueOfflineVoucherResponse{Url: "http://10.43.7.1:8080/u#X",
+		EventNetworkSsid: "Odihnx-Lockers-1234567", EventNetworkPassword: "5f2b8c1e9a7d4036", DeviceNetworkMode: "router-wifi"}}
+	v, err := levantarEmisor(t, f).IssueOfflineVoucher(context.Background(), "payment-system", "COD-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.URL != "http://10.43.7.1:8080/u#X" || v.EventNetworkSSID == nil || *v.EventNetworkSSID != "Odihnx-Lockers-1234567" ||
+		v.EventNetworkPassword == nil || *v.EventNetworkPassword != "5f2b8c1e9a7d4036" ||
+		v.DeviceNetworkMode == nil || *v.DeviceNetworkMode != "router-wifi" {
+		t.Fatalf("%+v", v)
+	}
+	// Modo ap sin router registrado: el modo sale, la red del evento queda nil.
+	f.red = &lapb.IssueOfflineVoucherResponse{Url: "http://10.42.0.1:8080/u#X", DeviceNetworkMode: "ap"}
+	v, _ = levantarEmisor(t, f).IssueOfflineVoucher(context.Background(), "payment-system", "COD-1")
+	if v.EventNetworkSSID != nil || v.EventNetworkPassword != nil || v.DeviceNetworkMode == nil || *v.DeviceNetworkMode != "ap" {
+		t.Fatalf("%+v", v)
+	}
 }
 
 func TestVoucherConClave(t *testing.T) {
@@ -119,7 +151,7 @@ func TestVoucherConClave(t *testing.T) {
 	}
 }
 
-// El mock responde el ejemplo de K3 v1.2 (docs/contratos/K3/ejemplos/RequestOfflineVoucher.json).
+// El mock responde el ejemplo de K3 v1.5 (docs/contratos/K3/ejemplos/RequestOfflineVoucher.json).
 func TestVoucherMockEsElEjemploDeK3(t *testing.T) {
 	c, err := NewLocalAccessGRPCClient("", time.Second, true)
 	if err != nil {
@@ -129,8 +161,11 @@ func TestVoucherMockEsElEjemploDeK3(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v.URL != "http://10.42.0.1:8080/u#VOUCHER_V2_PENDIENTE_DE_K1" || v.WifiSSID != "Odihnx-E39CBB" ||
-		v.WifiPassword == nil || *v.WifiPassword != "0123456789abcdef" || !v.ValidUntil.Equal(t0) {
+	if v.URL != "http://10.43.1.1:8080/u#VOUCHER_V2_PENDIENTE_DE_K1" || v.WifiSSID != "Odihnx-E39CBB" ||
+		v.WifiPassword == nil || *v.WifiPassword != "0123456789abcdef" || !v.ValidUntil.Equal(t0) ||
+		v.EventNetworkSSID == nil || *v.EventNetworkSSID != "Odihnx-Lockers-1234567" ||
+		v.EventNetworkPassword == nil || *v.EventNetworkPassword != "5f2b8c1e9a7d4036" ||
+		v.DeviceNetworkMode == nil || *v.DeviceNetworkMode != "router-cable" {
 		t.Fatalf("%+v", v)
 	}
 }
